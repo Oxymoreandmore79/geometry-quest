@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Year 4 Geometry Quest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #f0f9ff;
+            background-image: radial-gradient(#bae6fd 2px, transparent 2px);
+            background-size: 30px 30px;
+        }
+        h1, h2, h3, .brand-font { font-family: 'Fredoka One', cursive; }
+
+        @keyframes bounce-slight {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .hover-bounce:hover { animation: bounce-slight 0.5s ease infinite; }
+
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #confetti-canvas {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none; z-index: 50;
+        }
+
+        .shape-btn { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .shape-btn.active {
+            transform: scale(1.1);
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1);
+            border-color: #3b82f6;
+        }
+
+        /* === BUILDING VISUAL STYLES === */
+        #building-stage {
+            position: relative;
+            height: 220px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: visible;
+        }
+
+        /* Ground */
+        .ground-strip {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 28px;
+            background: linear-gradient(180deg, #86efac 0%, #4ade80 100%);
+            border-radius: 0 0 12px 12px;
+            border-top: 3px solid #22c55e;
+        }
+
+        /* SVG building container */
+        #building-svg-wrap {
+            position: relative;
+            z-index: 5;
+            transform-origin: bottom center;
+            transition: transform 0.5s cubic-bezier(0.34,1.56,0.64,1), opacity 0.4s;
+        }
+
+        /* Build-in animation */
+        @keyframes buildRise {
+            from { transform: scaleY(0); opacity: 0; }
+            to   { transform: scaleY(1); opacity: 1; }
+        }
+        .building-rise {
+            transform-origin: bottom center;
+            animation: buildRise 0.7s cubic-bezier(0.34,1.56,0.64,1) forwards;
+        }
+
+        /* Wrong building wobble */
+        @keyframes wrongWobble {
+            0%,100% { transform: rotate(0deg); }
+            15%      { transform: rotate(-6deg); }
+            30%      { transform: rotate(6deg); }
+            45%      { transform: rotate(-4deg); }
+            60%      { transform: rotate(4deg); }
+            75%      { transform: rotate(-2deg); }
+        }
+        .building-wrong { animation: wrongWobble 0.6s ease forwards; }
+
+        /* Boss animations */
+        @keyframes bossJump {
+            0%,100% { transform: translateY(0) scale(1); }
+            40%      { transform: translateY(-20px) scale(1.2); }
+        }
+        @keyframes bossShake {
+            0%,100% { transform: translateX(0); }
+            20%      { transform: translateX(-8px); }
+            40%      { transform: translateX(8px); }
+            60%      { transform: translateX(-5px); }
+            80%      { transform: translateX(5px); }
+        }
+        .boss-jump  { animation: bossJump 0.5s ease 2; }
+        .boss-shake { animation: bossShake 0.4s ease 2; }
+
+        /* Stars burst */
+        @keyframes starPop {
+            0%   { transform: scale(0) rotate(0deg); opacity:1; }
+            60%  { transform: scale(1.3) rotate(20deg); opacity:1; }
+            100% { transform: scale(1) rotate(15deg); opacity:0; }
+        }
+        .star-pop { animation: starPop 0.8s ease forwards; }
+
+        /* Smoke puffs for wrong */
+        @keyframes smokePuff {
+            0%  { transform: scale(0) translateY(0); opacity:0.8; }
+            100%{ transform: scale(2) translateY(-30px); opacity:0; }
+        }
+        .smoke { animation: smokePuff 0.8s ease forwards; }
+
+        /* Speech bubble */
+        .speech-bubble {
+            position: relative;
+            background: white;
+            border-radius: 12px;
+            padding: 10px 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            font-weight: 700;
+            font-size: 0.9rem;
+            line-height: 1.3;
+        }
+        .speech-bubble::before {
+            content: '';
+            position: absolute;
+            left: -12px; top: 50%;
+            transform: translateY(-50%);
+            border: 6px solid transparent;
+            border-right-color: white;
+        }
+
+        /* Contract clipboard */
+        .clipboard-body {
+            background: #fef3c7;
+            border: 4px solid #fde68a;
+            border-top: none;
+            border-radius: 0 0 12px 12px;
+        }
+
+        /* Progress dots */
+        .nav-dot { transition: background 0.3s; }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <canvas id="confetti-canvas" class="hidden"></canvas>
+
+    <header class="bg-white shadow-md p-4 sticky top-0 z-40">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+
+            <!-- Geometry Symbols Logo + Title -->
+            <div class="flex items-center gap-3">
+                <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+                    <polygon points="20,2 4,36 36,36" fill="none" stroke="#8B0000" stroke-width="2.5" stroke-linejoin="round"/>
+                    <circle cx="20" cy="24" r="7" fill="none" stroke="#8B0000" stroke-width="2"/>
+                    <rect x="24" y="27" width="6" height="6" fill="none" stroke="#8B0000" stroke-width="1.8"/>
+                </svg>
+                <div class="brand-font text-2xl flex items-center gap-1 leading-none" style="letter-spacing:0.5px;">
+                    <span style="color:#8B0000;">Geometry</span>
+                    <span style="color:#8B0000; margin:0 2px;">&#9670;</span>
+                    <span style="color:#8B0000;">Quest</span>
+                </div>
+            </div>
+
+            <!-- Designer name -->
+            <span style="font-family:'Nunito',sans-serif; font-weight:800; font-size:0.95rem; color:#8B0000; letter-spacing:0.4px; white-space:nowrap;">Megan O'Conner</span>
+
+            <!-- Progress dots -->
+            <div class="flex gap-2">
+                <div class="w-3 h-3 rounded-full nav-dot" id="dot-home" style="background:#8B0000;"></div>
+                <div class="w-3 h-3 rounded-full bg-slate-200 nav-dot" id="dot-2d"></div>
+                <div class="w-3 h-3 rounded-full bg-slate-200 nav-dot" id="dot-3d"></div>
+                <div class="w-3 h-3 rounded-full bg-slate-200 nav-dot" id="dot-game"></div>
+                <div class="w-3 h-3 rounded-full bg-slate-200 nav-dot" id="dot-city"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="max-w-4xl w-full bg-white rounded-3xl shadow-xl overflow-hidden border-4 border-white">
+
+            <!-- PAGE 1: Welcome -->
+            <section id="page-home" class="page-section p-8 md:p-12 text-center fade-in">
+                <div class="mb-8 flex justify-center">
+                    <!-- Indigo geometry shapes cluster -->
+                    <svg width="130" height="130" viewBox="0 0 130 130" xmlns="http://www.w3.org/2000/svg" class="hover-bounce">
+                        <!-- Large triangle -->
+                        <polygon points="65,8 10,115 120,115" fill="none" stroke="#8B0000" stroke-width="3.5" stroke-linejoin="round"/>
+                        <!-- Circle -->
+                        <circle cx="65" cy="80" r="22" fill="none" stroke="#8B0000" stroke-width="3"/>
+                        <!-- Square inside circle -->
+                        <rect x="49" y="64" width="32" height="32" fill="none" stroke="#8B0000" stroke-width="2.5"/>
+                        <!-- Small hexagon top-right -->
+                        <polygon points="105,18 114,23 114,33 105,38 96,33 96,23" fill="none" stroke="#8B0000" stroke-width="2"/>
+                        <!-- Small diamond top-left -->
+                        <polygon points="22,28 30,18 38,28 30,38" fill="none" stroke="#8B0000" stroke-width="2"/>
+                        <!-- Dots -->
+                        <circle cx="65" cy="80" r="3" fill="#8B0000"/>
+                    </svg>
+                </div>
+                <h1 class="text-4xl md:text-5xl mb-4" style="color:#8B0000; font-family:'Fredoka One',cursive;">Welcome, Geometry Inquirers!</h1>
+                <p class="text-xl text-slate-600 mb-8 max-w-2xl mx-auto">Today we are going to explore the wonderful world of shapes. Get ready to investigate 2D and 3D shapes, and test your knowledge in the Shape Detective Game!</p>
+                <div class="max-w-xs mx-auto mb-8">
+                    <label for="studentName" class="block text-left text-sm font-bold text-slate-700 mb-2">Enter your name to begin:</label>
+                    <input type="text" id="studentName" placeholder="Your Name" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:outline-none text-lg" style="border-color:#d1b0bb;" onfocus="this.style.borderColor='#8D1B3D'" onblur="this.style.borderColor='#d1b0bb'">
+                </div>
+                <button onclick="startQuest()" class="brand-font text-2xl text-white px-8 py-4 rounded-full transition transform hover:scale-105 shadow-lg" style="background:#8B0000; box-shadow:0 8px 24px rgba(141,27,61,0.35);" onmouseover="this.style.background='#6e1530'" onmouseout="this.style.background='#8D1B3D'">
+                    Let's Go! 🚀
+                </button>
+            </section>
+
+            <!-- PAGE 2: 2D Shapes -->
+            <section id="page-2d" class="page-section hidden p-8 md:p-12 fade-in">
+                <div class="text-center mb-8">
+                    <h2 class="text-3xl text-emerald-500 mb-2">Flat and Fabulous: 2D Shapes</h2>
+                    <p class="text-lg text-slate-600">Click on a shape to investigate its properties. 2D shapes are completely flat!</p>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <button onclick="show2DInfo('Square',4,4,'Regular','All 4 sides are exactly the same length, and all corners are right angles!')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-emerald-50 focus:outline-none">
+                        <div class="w-16 h-16 bg-red-400"></div><span class="font-bold text-slate-700">Square</span>
+                    </button>
+                    <button onclick="show2DInfo('Rectangle',4,4,'Irregular','Opposite sides are equal in length. It has 4 right angles.')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-emerald-50 focus:outline-none">
+                        <div class="w-20 h-12 bg-blue-400"></div><span class="font-bold text-slate-700">Rectangle</span>
+                    </button>
+                    <button onclick="show2DInfo('Triangle',3,3,'Regular or Irregular','The simplest polygon! Triangles can have different side lengths, but always 3 sides.')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-emerald-50 focus:outline-none">
+                        <div class="w-0 h-0 border-l-[32px] border-r-[32px] border-b-[55.4px] border-l-transparent border-r-transparent border-b-green-400"></div><span class="font-bold text-slate-700">Triangle</span>
+                    </button>
+                    <button onclick="show2DInfo('Hexagon',6,6,'Regular or Irregular','A shape with 6 sides. Think of a honeycomb!')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-emerald-50 focus:outline-none">
+                        <svg class="w-16 h-16 text-purple-400" viewBox="0 0 100 100" fill="currentColor"><polygon points="50 0, 93.3 25, 93.3 75, 50 100, 6.7 75, 6.7 25"/></svg>
+                        <span class="font-bold text-slate-700">Hexagon</span>
+                    </button>
+                </div>
+                <div id="info-panel-2d" class="bg-emerald-100 rounded-2xl p-6 text-center border-2 border-emerald-300 min-h-[150px] flex items-center justify-center transition-all">
+                    <p class="text-xl text-emerald-800 font-bold">Select a shape above to become an inquirer!</p>
+                </div>
+                <div class="mt-8 flex justify-between">
+                    <button onclick="navigate('page-home','dot-home')" class="px-6 py-3 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition">← Back</button>
+                    <button onclick="navigate('page-3d','dot-3d')" class="px-6 py-3 rounded-xl font-bold bg-emerald-500 text-white hover:bg-emerald-600 transition shadow-lg">Next: 3D Shapes →</button>
+                </div>
+            </section>
+
+            <!-- PAGE 3: 3D Shapes -->
+            <section id="page-3d" class="page-section hidden p-8 md:p-12 fade-in">
+                <div class="text-center mb-8">
+                    <h2 class="text-3xl text-orange-500 mb-2">Popping Out: 3D Shapes</h2>
+                    <p class="text-lg text-slate-600">3D shapes have depth! Investigate their <strong>Faces</strong>, <strong>Edges</strong>, and <strong>Vertices</strong>.</p>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <button onclick="show3DInfo('Cube',6,12,8,'All 6 faces are perfect squares. It looks like a dice!','🎲 Dice, Rubiks cube, sugar cubes, and cardboard boxes.')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-orange-50 focus:outline-none">
+                        <svg class="w-16 h-16 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                        <span class="font-bold text-slate-700">Cube</span>
+                    </button>
+                    <button onclick="show3DInfo('Sphere',0,0,0,'A perfectly round 3D shape with 1 curved surface, no flat faces, edges or vertices!','🏀 Basketballs, globes, oranges, and marbles.')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-orange-50 focus:outline-none">
+                        <div class="w-16 h-16 rounded-full bg-blue-400 shadow-[inset_-10px_-10px_20px_rgba(0,0,0,0.2)]"></div>
+                        <span class="font-bold text-slate-700">Sphere</span>
+                    </button>
+                    <button onclick="show3DInfo('Cylinder',2,0,0,'It has 2 flat circular faces and 1 curved surface. Like a can of beans!','🥫 Soup cans, batteries, and paper towel rolls.')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-orange-50 focus:outline-none">
+                        <svg class="w-16 h-16 text-green-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 5v14c0 1.66-4.03 3-9 3s-9-1.34-9-3V5"></path></svg>
+                        <span class="font-bold text-slate-700">Cylinder</span>
+                    </button>
+                    <button onclick="show3DInfo('Square-Based Pyramid',5,8,5,'It has a square base and 4 triangular faces that meet at one top vertex.','⛺ The Great Pyramids of Egypt, and some roofs or tents.')" class="shape-btn bg-slate-50 border-4 border-slate-100 rounded-2xl p-6 flex flex-col items-center gap-4 hover:bg-orange-50 focus:outline-none">
+                        <svg class="w-16 h-16 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2L2 22h20L12 2z"></path><path d="M12 2v20"></path><path d="M2 22l10-4 10 4"></path></svg>
+                        <span class="font-bold text-slate-700">Pyramid</span>
+                    </button>
+                </div>
+                <div id="info-panel-3d" class="bg-orange-100 rounded-2xl p-6 text-center border-2 border-orange-300 min-h-[160px] flex items-center justify-center transition-all">
+                    <p class="text-xl text-orange-800 font-bold">Select a 3D shape above to reveal its properties!</p>
+                </div>
+                <div class="mt-8 flex justify-between">
+                    <button onclick="navigate('page-2d','dot-2d')" class="px-6 py-3 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition">← Back</button>
+                    <button onclick="startMiniGame()" class="px-6 py-3 rounded-xl font-bold bg-orange-500 text-white hover:bg-orange-600 transition shadow-lg">Play the Game! 🎮</button>
+                </div>
+            </section>
+
+            <!-- PAGE 4: Shape Builder Game -->
+            <section id="page-game" class="page-section hidden p-8 md:p-12 fade-in">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl text-rose-500">Shape Builder Lab</h2>
+                    <div class="bg-rose-100 text-rose-600 px-4 py-2 rounded-xl font-bold text-lg">
+                        Builds: <span id="game-score">0</span> / 4
+                    </div>
+                </div>
+                <div id="game-container" class="bg-slate-50 border-4 border-slate-100 rounded-3xl p-6 text-center relative">
+                    <div id="question-area">
+                        <p class="text-slate-500 font-bold uppercase tracking-wider mb-2">Blueprint #<span id="clue-number">1</span></p>
+                        <p id="clue-text" class="text-xl md:text-2xl text-slate-800 font-bold mb-6 min-h-[60px]"></p>
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-slate-100 mb-6">
+                            <h4 class="font-bold text-slate-500 mb-4 uppercase text-sm">Parts Bin (Click to add)</h4>
+                            <div class="flex flex-wrap justify-center gap-3">
+                                <button onclick="addToTray('square')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                                    <div class="w-10 h-10 bg-red-400 mb-2 shadow-sm border border-red-500"></div><span class="font-bold text-slate-600 text-xs">Square</span>
+                                </button>
+                                <button onclick="addToTray('triangle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                                    <div class="w-0 h-0 border-l-[20px] border-r-[20px] border-b-[34.6px] border-l-transparent border-r-transparent border-b-green-400 drop-shadow-sm mb-2 mt-1"></div><span class="font-bold text-slate-600 text-xs">Triangle</span>
+                                </button>
+                                <button onclick="addToTray('circle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                                    <div class="w-10 h-10 bg-blue-400 rounded-full mb-2 shadow-sm border border-blue-500"></div><span class="font-bold text-slate-600 text-xs">Circle</span>
+                                </button>
+                                <button onclick="addToTray('rectangle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                                    <div class="w-12 h-8 bg-purple-400 mb-2 shadow-sm border border-purple-500 mt-1"></div><span class="font-bold text-slate-600 text-xs">Rectangle</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mb-6">
+                            <h4 class="font-bold text-slate-500 mb-2 uppercase text-sm">Builder Tray</h4>
+                            <div id="builder-tray" class="bg-slate-200 border-dashed border-4 border-slate-300 rounded-2xl p-4 min-h-[100px] flex flex-wrap justify-center content-start gap-2 items-center transition-colors">
+                                <span id="empty-tray-msg" class="text-slate-400 font-bold">Tray is empty. Add elements!</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-col sm:flex-row justify-center gap-4">
+                            <button onclick="clearTray()" class="px-6 py-3 bg-white border-2 border-slate-300 text-slate-600 font-bold rounded-xl hover:bg-slate-100 transition">Empty Tray</button>
+                            <button onclick="checkBuild()" class="px-8 py-3 bg-rose-500 text-white font-bold rounded-xl hover:bg-rose-600 shadow-lg text-lg transform hover:scale-105 transition brand-font tracking-wide flex items-center justify-center gap-2">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                                Combine Elements!
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="game-over" class="hidden text-center py-12">
+                    <h2 class="text-4xl text-rose-500 mb-4 brand-font">Quest Complete!</h2>
+                    <p class="text-xl text-slate-600 mb-6">Great job, <span id="display-name" class="font-bold text-indigo-600">Student</span>! You are a true Geometry Inquirer.</p>
+                    <div class="bg-amber-100 border-4 border-amber-300 rounded-full w-32 h-32 flex items-center justify-center mx-auto mb-8 shadow-lg transform rotate-12">
+                        <span class="text-5xl">🏆</span>
+                    </div>
+                    <button onclick="startCityBuilder()" class="bg-teal-500 text-white px-8 py-4 rounded-xl font-bold text-xl hover:bg-teal-600 shadow-lg mb-4 w-full md:w-auto transition transform hover:scale-105">Next: Engineering Dept 🏙️</button>
+                    <button onclick="location.reload()" class="text-slate-400 hover:text-slate-600 underline block mx-auto transition font-bold">Start Over</button>
+                </div>
+                <div id="game-footer" class="mt-8 flex justify-start">
+                    <button onclick="navigate('page-3d','dot-3d')" class="px-6 py-3 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition">← Back to Lesson</button>
+                </div>
+            </section>
+
+            <!-- PAGE 5: City Engineering Contracts (ENHANCED) -->
+            <section id="page-city" class="page-section hidden p-8 md:p-12 fade-in">
+                <div class="text-center mb-6">
+                    <h2 class="text-3xl text-teal-500 mb-2">City Engineering Dept.</h2>
+                    <p class="text-lg text-slate-600">Fulfill the construction contracts to build the city's new facilities!</p>
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-6" id="engineering-workspace">
+
+                    <!-- LEFT: Boss + Contract + Building Stage -->
+                    <div class="w-full lg:w-2/5 flex flex-col gap-4">
+
+                        <!-- Boss Character Panel -->
+                        <div class="bg-white rounded-2xl border-4 border-slate-100 shadow-sm p-4 flex items-start gap-3">
+                            <div id="boss-char" class="text-6xl flex-shrink-0 transition-transform duration-300 cursor-default select-none" style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15))">👨‍💼</div>
+                            <div class="flex-1">
+                                <div class="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1">The Boss Says:</div>
+                                <div id="boss-bubble" class="speech-bubble bg-slate-50 border border-slate-200">
+                                    "Read the contract carefully and get to work, Engineer!"
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BUILDING STAGE -->
+                        <div class="bg-sky-100 rounded-2xl border-4 border-sky-200 overflow-hidden" style="min-height:240px; position:relative;">
+                            <!-- Sky background -->
+                            <div style="position:absolute;inset:0;background:linear-gradient(180deg,#bfdbfe 0%,#e0f2fe 70%,#bbf7d0 100%);border-radius:inherit;"></div>
+                            <!-- Clouds -->
+                            <div style="position:absolute;top:14px;left:20px;opacity:0.7;">☁️</div>
+                            <div style="position:absolute;top:8px;right:30px;opacity:0.6;font-size:1.5rem;">☁️</div>
+                            <!-- Title -->
+                            <div class="relative z-10 text-center pt-3 pb-1">
+                                <span class="text-xs font-bold text-sky-500 uppercase tracking-widest">Construction Site</span>
+                            </div>
+                            <!-- Building display -->
+                            <div id="building-stage" class="relative z-10">
+                                <div id="building-svg-wrap">
+                                    <div id="building-svg-inner">
+                                        <!-- Building SVG rendered by JS -->
+                                    </div>
+                                </div>
+                                <!-- Decorations -->
+                                <div id="stage-stars" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+                                <!-- Ground strip -->
+                                <div class="ground-strip"></div>
+                            </div>
+                            <!-- Result label below building -->
+                            <div id="building-label" class="relative z-10 text-center pb-3 min-h-[28px]">
+                                <span id="building-label-text" class="text-sm font-bold text-sky-600"></span>
+                            </div>
+                        </div>
+
+                        <!-- Clipboard Contract -->
+                        <div class="relative mt-4">
+                            <!-- Clip -->
+                            <div class="absolute -top-5 left-1/2 -translate-x-1/2 w-28 h-7 bg-slate-300 rounded-t-xl border-4 border-slate-400 flex justify-center items-center shadow z-20">
+                                <div class="w-14 h-1.5 bg-slate-500 rounded-full"></div>
+                            </div>
+                            <div class="clipboard-body px-6 pt-8 pb-6">
+                                <h3 class="font-bold text-amber-700 uppercase tracking-widest text-center border-b-2 border-amber-200 pb-2 mb-3 text-sm">Contract #<span id="contract-number">1</span></h3>
+                                <h4 id="contract-title" class="text-xl font-bold text-slate-800 mb-2 brand-font">Central Library</h4>
+                                <p id="contract-desc" class="text-slate-700 leading-relaxed text-base font-medium min-h-[80px]">"The mayor wants the new library to look like a giant playing dice..."</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Engineering Workbench -->
+                    <div class="w-full lg:w-3/5 bg-slate-50 rounded-3xl p-6 border-4 border-slate-100 shadow-sm flex flex-col">
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-slate-100 mb-4">
+                            <h4 class="font-bold text-slate-500 mb-3 uppercase text-sm">Materials (Click to add)</h4>
+                            <div class="flex flex-wrap justify-center gap-3">
+                                <button onclick="addToEngTray('square')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition flex flex-col items-center w-20">
+                                    <div class="w-9 h-9 bg-red-400 mb-2 shadow-sm border border-red-500"></div><span class="font-bold text-slate-600 text-xs">Square</span>
+                                </button>
+                                <button onclick="addToEngTray('triangle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition flex flex-col items-center w-20">
+                                    <div class="w-0 h-0 border-l-[18px] border-r-[18px] border-b-[31px] border-l-transparent border-r-transparent border-b-green-400 drop-shadow-sm mb-2 mt-1"></div><span class="font-bold text-slate-600 text-xs">Triangle</span>
+                                </button>
+                                <button onclick="addToEngTray('circle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition flex flex-col items-center w-20">
+                                    <div class="w-9 h-9 bg-blue-400 rounded-full mb-2 shadow-sm border border-blue-500"></div><span class="font-bold text-slate-600 text-xs">Circle</span>
+                                </button>
+                                <button onclick="addToEngTray('rectangle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition flex flex-col items-center w-20">
+                                    <div class="w-11 h-7 bg-purple-400 mb-2 shadow-sm border border-purple-500 mt-1"></div><span class="font-bold text-slate-600 text-xs">Rectangle</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-4 flex-grow">
+                            <h4 class="font-bold text-slate-500 mb-2 uppercase text-sm flex justify-between items-center">
+                                Construction Site
+                                <button onclick="clearEngTray()" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-600 px-3 py-1 rounded-full transition">Clear All</button>
+                            </h4>
+                            <div id="eng-tray" class="bg-slate-200 border-dashed border-4 border-slate-300 rounded-2xl p-4 min-h-[120px] flex flex-wrap justify-center content-start gap-2 items-center transition-colors">
+                                <span id="eng-empty-msg" class="text-slate-400 font-bold">Site is empty. Add materials!</span>
+                            </div>
+                        </div>
+
+                        <button onclick="submitToBoss()" class="w-full px-8 py-4 bg-teal-500 text-white font-bold rounded-xl hover:bg-teal-600 shadow-lg text-xl transform hover:scale-105 transition brand-font tracking-wide flex items-center justify-center gap-3">
+                            <span class="text-2xl">📋</span> Submit for Approval!
+                        </button>
+                    </div>
+                </div>
+
+                <!-- City Complete Screen -->
+                <div id="city-complete" class="hidden text-center py-12 fade-in">
+                    <h2 class="text-4xl text-teal-500 mb-4 brand-font">City Built! 🏙️</h2>
+                    <p class="text-xl text-slate-600 mb-6">Incredible engineering, <span class="city-student-name font-bold text-indigo-600"></span>! The Boss is promoting you to Chief Engineer!</p>
+                    <div class="bg-teal-100 border-4 border-teal-300 rounded-full w-40 h-40 flex items-center justify-center mx-auto mb-8 shadow-lg">
+                        <span class="text-6xl">🏙️</span>
+                    </div>
+                    <button onclick="location.reload()" class="bg-indigo-500 text-white px-8 py-4 rounded-xl font-bold text-xl hover:bg-indigo-600 shadow-lg">Play Entire Quest Again</button>
+                </div>
+
+                <div class="mt-6 flex justify-start" id="city-footer">
+                    <button onclick="navigate('page-game','dot-game')" class="px-6 py-3 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition">← Back to Shape Builder</button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+    // =============================================
+    // STATE
+    // =============================================
+    let studentName = "";
+
+    // =============================================
+    // NAVIGATION
+    // =============================================
+    function navigate(pageId, dotId) {
+        document.querySelectorAll('.page-section').forEach(el => el.classList.add('hidden'));
+        document.getElementById(pageId).classList.remove('hidden');
+
+        document.querySelectorAll('.nav-dot').forEach(el => {
+            el.classList.remove('bg-blue-500','bg-emerald-500','bg-orange-500','bg-rose-500','bg-teal-500');
+            el.classList.add('bg-slate-200');
+            el.style.background = '';
+        });
+        const dot = document.getElementById(dotId);
+        dot.classList.remove('bg-slate-200');
+        dot.style.background = '#6366f1';
+    }
+
+    function startQuest() {
+        const nameInput = document.getElementById('studentName').value;
+        studentName = nameInput.trim() === "" ? "Inquirer" : nameInput;
+        document.getElementById('display-name').innerText = studentName;
+        navigate('page-2d', 'dot-2d');
+    }
+
+    // =============================================
+    // 2D / 3D INFO
+    // =============================================
+    function clearActiveButtons(containerId) {
+        document.querySelectorAll(`#${containerId} .shape-btn`).forEach(btn => btn.classList.remove('active'));
+    }
+
+    function show2DInfo(name, sides, vertices, type, funFact) {
+        clearActiveButtons('page-2d');
+        event.currentTarget.classList.add('active');
+        const panel = document.getElementById('info-panel-2d');
+        panel.innerHTML = `
+            <div class="text-left w-full fade-in">
+                <h3 class="text-2xl text-emerald-700 font-bold mb-3 brand-font">${name}</h3>
+                <div class="grid grid-cols-2 gap-4 mb-3">
+                    <div class="bg-white p-3 rounded-xl border border-emerald-200 text-center">
+                        <span class="block text-3xl font-black text-emerald-500">${sides}</span>
+                        <span class="text-sm font-bold text-slate-500 uppercase">Sides</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-emerald-200 text-center">
+                        <span class="block text-3xl font-black text-emerald-500">${vertices}</span>
+                        <span class="text-sm font-bold text-slate-500 uppercase">Vertices</span>
+                    </div>
+                </div>
+                <p class="text-slate-700"><strong>Fact:</strong> ${funFact}</p>
+            </div>`;
+    }
+
+    function show3DInfo(name, faces, edges, vertices, funFact, realLifeExample) {
+        clearActiveButtons('page-3d');
+        event.currentTarget.classList.add('active');
+        const panel = document.getElementById('info-panel-3d');
+        let statsHtml = `
+            <div class="bg-white p-2 rounded-xl border border-orange-200 text-center">
+                <span class="block text-2xl font-black text-orange-500">${faces}</span>
+                <span class="text-xs font-bold text-slate-500 uppercase">Faces</span>
+            </div>
+            <div class="bg-white p-2 rounded-xl border border-orange-200 text-center">
+                <span class="block text-2xl font-black text-orange-500">${edges}</span>
+                <span class="text-xs font-bold text-slate-500 uppercase">Edges</span>
+            </div>
+            <div class="bg-white p-2 rounded-xl border border-orange-200 text-center">
+                <span class="block text-2xl font-black text-orange-500">${vertices}</span>
+                <span class="text-xs font-bold text-slate-500 uppercase">Vertices</span>
+            </div>`;
+        if (name === 'Sphere' || name === 'Cylinder') {
+            statsHtml = `<div class="col-span-3 bg-white p-3 rounded-xl border border-orange-200 text-center">
+                <span class="block font-bold text-orange-500">Wait! I have curved surfaces!</span>
+                <span class="text-sm text-slate-600">I don't follow the normal flat face rules.</span></div>`;
+        }
+        panel.innerHTML = `
+            <div class="text-left w-full fade-in">
+                <h3 class="text-2xl text-orange-700 font-bold mb-3 brand-font">${name}</h3>
+                <div class="grid grid-cols-3 gap-2 mb-3">${statsHtml}</div>
+                <p class="text-slate-700 text-sm mb-2"><strong>Fact:</strong> ${funFact}</p>
+                <div class="bg-orange-50 p-3 rounded-xl border border-orange-200 mt-2">
+                    <p class="text-orange-800 text-sm"><strong>🌎 Real Life:</strong> ${realLifeExample}</p>
+                </div>
+            </div>`;
+    }
+
+    // =============================================
+    // GAME (PAGE 4 - Shape Builder)
+    // =============================================
+    const builderQuestions = [
+        { targetName:"Cube", clue:"I look like a dice! I need 6 flat square faces.", required:{square:6,triangle:0,circle:0,rectangle:0} },
+        { targetName:"Square-Based Pyramid", clue:"I have a flat square bottom and 4 triangular faces that meet at a point.", required:{square:1,triangle:4,circle:0,rectangle:0} },
+        { targetName:"Cylinder", clue:"I look like a can of soup! I need 2 flat circular faces and 1 rectangular face (curved around).", required:{square:0,triangle:0,circle:2,rectangle:1} },
+        { targetName:"Triangular Prism", clue:"I look like a camping tent! I need 2 triangular ends and 3 rectangular sides.", required:{square:0,triangle:2,circle:0,rectangle:3} }
+    ];
+
+    const shapeHTMLMap = {
+        square:    '<div class="w-10 h-10 bg-red-400 shadow-sm border border-red-500 fade-in m-1"></div>',
+        triangle:  '<div class="w-0 h-0 border-l-[20px] border-r-[20px] border-b-[34.6px] border-l-transparent border-r-transparent border-b-green-400 drop-shadow-sm fade-in m-1"></div>',
+        circle:    '<div class="w-10 h-10 bg-blue-400 rounded-full shadow-sm border border-blue-500 fade-in m-1"></div>',
+        rectangle: '<div class="w-12 h-8 bg-purple-400 shadow-sm border border-purple-500 fade-in m-1"></div>'
+    };
+
+    let currentQIndex = 0;
+    let score = 0;
+    let trayCounts = {square:0,triangle:0,circle:0,rectangle:0};
+
+    function startMiniGame() {
+        navigate('page-game','dot-game');
+        currentQIndex = 0; score = 0; updateScore();
+        document.getElementById('game-container').classList.remove('hidden');
+        document.getElementById('game-over').classList.add('hidden');
+        document.getElementById('game-footer').classList.remove('hidden');
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const q = builderQuestions[currentQIndex];
+        document.getElementById('clue-number').innerText = currentQIndex + 1;
+        document.getElementById('clue-text').innerHTML = `<strong>Target: ${q.targetName}</strong><br><span class="text-lg font-normal text-slate-600">${q.clue}</span>`;
+        clearTray();
+    }
+
+    function addToTray(shapeType) { trayCounts[shapeType]++; renderTray(); }
+
+    function clearTray() {
+        trayCounts = {square:0,triangle:0,circle:0,rectangle:0}; renderTray();
+        const tray = document.getElementById('builder-tray');
+        tray.classList.remove('border-red-400','bg-red-50');
+        tray.classList.add('border-slate-300','bg-slate-200');
+    }
+
+    function renderTray() {
+        const tray = document.getElementById('builder-tray');
+        let total = Object.values(trayCounts).reduce((a,b)=>a+b,0);
+        if (total === 0) { tray.innerHTML = '<span id="empty-tray-msg" class="text-slate-400 font-bold">Tray is empty. Add elements!</span>'; return; }
+        let html = '';
+        for (let type in trayCounts) for (let i=0;i<trayCounts[type];i++) html += shapeHTMLMap[type];
+        tray.innerHTML = html;
+    }
+
+    function checkBuild() {
+        const q = builderQuestions[currentQIndex];
+        const isCorrect = Object.keys(q.required).every(k => trayCounts[k] === q.required[k]);
+        
+        if (isCorrect) {
+            score++; updateScore();
+            // Show feedback inline without overlay - just show next button in-place
+            const questionArea = document.getElementById('question-area');
+            questionArea.innerHTML = `
+                <div class="text-center py-8 fade-in">
+                    <div class="text-7xl mb-4">✨🪄✨</div>
+                    <h3 class="text-3xl font-bold mb-4 text-emerald-500">You built a ${q.targetName}!</h3>
+                    <button onclick="nextQuestion()" class="bg-rose-500 text-white px-8 py-3 rounded-xl font-bold hover:bg-rose-600 text-lg shadow-md">Next Blueprint</button>
+                </div>`;
+        } else {
+            const trayElem = document.getElementById('builder-tray');
+            trayElem.classList.remove('border-slate-300','bg-slate-200');
+            trayElem.classList.add('border-red-400','bg-red-50');
+            const btn = event.currentTarget;
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = "Oops! Check your blueprint!";
+            btn.classList.add('bg-red-500');
+            setTimeout(() => {
+                btn.innerHTML = originalHTML; btn.classList.remove('bg-red-500');
+                trayElem.classList.add('border-slate-300','bg-slate-200');
+                trayElem.classList.remove('border-red-400','bg-red-50');
+            }, 2000);
+        }
+    }
+
+    function nextQuestion() {
+        currentQIndex++;
+        const questionArea = document.getElementById('question-area');
+        // Restore question area HTML
+        questionArea.innerHTML = `
+            <p class="text-slate-500 font-bold uppercase tracking-wider mb-2">Blueprint #<span id="clue-number">1</span></p>
+            <p id="clue-text" class="text-xl md:text-2xl text-slate-800 font-bold mb-6 min-h-[60px]"></p>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-slate-100 mb-6">
+                <h4 class="font-bold text-slate-500 mb-4 uppercase text-sm">Parts Bin (Click to add)</h4>
+                <div class="flex flex-wrap justify-center gap-3">
+                    <button onclick="addToTray('square')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                        <div class="w-10 h-10 bg-red-400 mb-2 shadow-sm border border-red-500"></div><span class="font-bold text-slate-600 text-xs">Square</span></button>
+                    <button onclick="addToTray('triangle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                        <div class="w-0 h-0 border-l-[20px] border-r-[20px] border-b-[34.6px] border-l-transparent border-r-transparent border-b-green-400 drop-shadow-sm mb-2 mt-1"></div><span class="font-bold text-slate-600 text-xs">Triangle</span></button>
+                    <button onclick="addToTray('circle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                        <div class="w-10 h-10 bg-blue-400 rounded-full mb-2 shadow-sm border border-blue-500"></div><span class="font-bold text-slate-600 text-xs">Circle</span></button>
+                    <button onclick="addToTray('rectangle')" class="p-3 bg-slate-50 border-2 border-slate-200 rounded-xl hover:border-rose-400 hover:bg-rose-50 transition flex flex-col items-center w-24">
+                        <div class="w-12 h-8 bg-purple-400 mb-2 shadow-sm border border-purple-500 mt-1"></div><span class="font-bold text-slate-600 text-xs">Rectangle</span></button>
+                </div>
+            </div>
+            <div class="mb-6">
+                <h4 class="font-bold text-slate-500 mb-2 uppercase text-sm">Builder Tray</h4>
+                <div id="builder-tray" class="bg-slate-200 border-dashed border-4 border-slate-300 rounded-2xl p-4 min-h-[100px] flex flex-wrap justify-center content-start gap-2 items-center transition-colors">
+                    <span id="empty-tray-msg" class="text-slate-400 font-bold">Tray is empty. Add elements!</span>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <button onclick="clearTray()" class="px-6 py-3 bg-white border-2 border-slate-300 text-slate-600 font-bold rounded-xl hover:bg-slate-100 transition">Empty Tray</button>
+                <button onclick="checkBuild()" class="px-8 py-3 bg-rose-500 text-white font-bold rounded-xl hover:bg-rose-600 shadow-lg text-lg transform hover:scale-105 transition brand-font tracking-wide flex items-center justify-center gap-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                    Combine Elements!
+                </button>
+            </div>`;
+        
+        if (currentQIndex < builderQuestions.length) {
+            loadQuestion();
+        } else {
+            endGame();
+        }
+    }
+
+    function updateScore() { document.getElementById('game-score').innerText = score; }
+
+    function endGame() {
+        document.getElementById('game-container').classList.add('hidden');
+        document.getElementById('game-footer').classList.add('hidden');
+        document.getElementById('game-over').classList.remove('hidden');
+        if (score >= 3) fireConfetti();
+    }
+
+    // =============================================
+    // CITY BUILDER - BUILDING SVGs
+    // =============================================
+
+    // Each contract has a correct SVG building and a wrong SVG building
+    const buildingSVGs = {
+        // Contract 1: Central Library (Cube)
+        0: {
+            correct: `<svg width="130" height="160" viewBox="0 0 130 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Main cube building -->
+                <rect x="15" y="40" width="100" height="110" rx="3" fill="#60a5fa"/>
+                <rect x="15" y="40" width="100" height="110" rx="3" stroke="#3b82f6" stroke-width="3"/>
+                <!-- Isometric top -->
+                <polygon points="15,40 65,10 115,40" fill="#93c5fd" stroke="#3b82f6" stroke-width="2"/>
+                <polygon points="115,40 65,10 65,40" fill="#bfdbfe" stroke="#3b82f6" stroke-width="1.5"/>
+                <!-- Windows grid (6 squares!) -->
+                <rect x="28" y="58" width="20" height="20" rx="2" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <rect x="56" y="58" width="20" height="20" rx="2" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <rect x="84" y="58" width="20" height="20" rx="2" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <rect x="28" y="88" width="20" height="20" rx="2" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <rect x="56" y="88" width="20" height="20" rx="2" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <rect x="84" y="88" width="20" height="20" rx="2" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <!-- Door -->
+                <rect x="50" y="120" width="30" height="30" rx="2" fill="#92400e" stroke="#78350f" stroke-width="2"/>
+                <circle cx="72" cy="136" r="2.5" fill="#fbbf24"/>
+                <!-- Sign -->
+                <rect x="25" y="48" width="80" height="10" rx="2" fill="#2563eb"/>
+                <text x="65" y="57" font-size="7" fill="white" text-anchor="middle" font-weight="bold">LIBRARY</text>
+            </svg>`,
+            wrong: `<svg width="130" height="160" viewBox="0 0 130 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Wobbly wrong building with circles/wrong shapes -->
+                <ellipse cx="65" cy="105" rx="55" ry="48" fill="#fca5a5" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 3"/>
+                <!-- Wrong windows (triangles!) -->
+                <polygon points="35,85 45,65 55,85" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <polygon points="75,85 85,65 95,85" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5"/>
+                <!-- Lopsided door -->
+                <rect x="45" y="120" width="30" height="35" rx="0" fill="#92400e" stroke="#78350f" stroke-width="2" transform="rotate(8 60 138)"/>
+                <!-- Crack marks -->
+                <path d="M30 90 L40 100 L35 110" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M90 80 L80 95" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+                <!-- Question marks -->
+                <text x="20" y="75" font-size="18" fill="#ef4444" opacity="0.7">?</text>
+                <text x="95" y="95" font-size="14" fill="#ef4444" opacity="0.7">?</text>
+            </svg>`
+        },
+        // Contract 2: Power Gas Silo (Cylinder)
+        1: {
+            correct: `<svg width="130" height="180" viewBox="0 0 130 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Cylinder body -->
+                <rect x="20" y="55" width="90" height="110" rx="0" fill="#6ee7b7" stroke="#10b981" stroke-width="3"/>
+                <!-- Bottom ellipse -->
+                <ellipse cx="65" cy="165" rx="45" ry="12" fill="#34d399" stroke="#10b981" stroke-width="2.5"/>
+                <!-- Top ellipse (circle face!) -->
+                <ellipse cx="65" cy="55" rx="45" ry="12" fill="#a7f3d0" stroke="#10b981" stroke-width="2.5"/>
+                <!-- Vertical stripes (curved wall) -->
+                <line x1="42" y1="55" x2="42" y2="165" stroke="#10b981" stroke-width="1.5" opacity="0.5"/>
+                <line x1="65" y1="43" x2="65" y2="177" stroke="#10b981" stroke-width="1.5" opacity="0.5"/>
+                <line x1="88" y1="55" x2="88" y2="165" stroke="#10b981" stroke-width="1.5" opacity="0.5"/>
+                <!-- Label -->
+                <text x="65" y="112" font-size="9" fill="#065f46" text-anchor="middle" font-weight="bold">GAS SILO</text>
+                <!-- Ladder -->
+                <line x1="100" y1="55" x2="100" y2="165" stroke="#059669" stroke-width="2"/>
+                <line x1="108" y1="55" x2="108" y2="165" stroke="#059669" stroke-width="2"/>
+                <line x1="100" y1="75" x2="108" y2="75" stroke="#059669" stroke-width="1.5"/>
+                <line x1="100" y1="95" x2="108" y2="95" stroke="#059669" stroke-width="1.5"/>
+                <line x1="100" y1="115" x2="108" y2="115" stroke="#059669" stroke-width="1.5"/>
+                <line x1="100" y1="135" x2="108" y2="135" stroke="#059669" stroke-width="1.5"/>
+            </svg>`,
+            wrong: `<svg width="130" height="180" viewBox="0 0 130 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Wrong pyramid-ish shape instead -->
+                <polygon points="65,30 10,170 120,170" fill="#fca5a5" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 3"/>
+                <!-- Wrong square on top -->
+                <rect x="45" y="20" width="40" height="40" fill="#fecaca" stroke="#ef4444" stroke-width="2" transform="rotate(15 65 40)"/>
+                <!-- Cracks -->
+                <path d="M50 100 L60 120 L55 140" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M80 90 L75 115" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+                <text x="25" y="85" font-size="16" fill="#ef4444" opacity="0.7">?</text>
+                <text x="90" y="120" font-size="14" fill="#ef4444" opacity="0.7">?</text>
+            </svg>`
+        },
+        // Contract 3: History Museum (Square-Based Pyramid)
+        2: {
+            correct: `<svg width="130" height="180" viewBox="0 0 130 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Pyramid body front face -->
+                <polygon points="65,15 10,155 120,155" fill="#c084fc" stroke="#9333ea" stroke-width="3"/>
+                <!-- Pyramid right face (slightly visible) -->
+                <polygon points="120,155 65,15 130,140" fill="#a855f7" stroke="#9333ea" stroke-width="2"/>
+                <!-- Square base -->
+                <rect x="10" y="155" width="110" height="15" rx="2" fill="#7c3aed" stroke="#6d28d9" stroke-width="2"/>
+                <!-- Triangular windows on faces -->
+                <polygon points="65,45 50,85 80,85" fill="#fef9c3" stroke="#fbbf24" stroke-width="1.5" opacity="0.8"/>
+                <!-- Stone texture lines -->
+                <line x1="37" y1="100" x2="93" y2="100" stroke="#9333ea" stroke-width="1" opacity="0.4"/>
+                <line x1="25" y1="125" x2="105" y2="125" stroke="#9333ea" stroke-width="1" opacity="0.4"/>
+                <!-- Entrance -->
+                <rect x="50" y="130" width="30" height="25" rx="0" fill="#4c1d95"/>
+                <path d="M50,130 Q65,120 80,130" fill="#4c1d95" stroke="#6d28d9" stroke-width="1.5"/>
+                <!-- Text -->
+                <text x="65" y="175" font-size="7" fill="white" text-anchor="middle" font-weight="bold">MUSEUM</text>
+                <!-- Star on top -->
+                <text x="62" y="13" font-size="10" fill="#fbbf24">★</text>
+            </svg>`,
+            wrong: `<svg width="130" height="180" viewBox="0 0 130 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Wrong cylinder instead -->
+                <rect x="25" y="40" width="80" height="130" rx="40" fill="#fca5a5" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 3"/>
+                <!-- Wrong circle top -->
+                <ellipse cx="65" cy="40" rx="40" ry="15" fill="#fecaca" stroke="#ef4444" stroke-width="2.5"/>
+                <!-- Confused marks -->
+                <path d="M40 90 L50 110 L45 130" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+                <text x="20" y="80" font-size="18" fill="#ef4444" opacity="0.7">?</text>
+                <text x="88" y="130" font-size="14" fill="#ef4444" opacity="0.7">?</text>
+            </svg>`
+        },
+        // Contract 4: City Park Lodge (Triangular Prism)
+        3: {
+            correct: `<svg width="130" height="180" viewBox="0 0 130 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Prism rectangular walls -->
+                <rect x="10" y="100" width="110" height="65" rx="2" fill="#fdba74" stroke="#f97316" stroke-width="3"/>
+                <!-- Left triangle end (visible at angle) -->
+                <polygon points="10,100 10,165 50,80" fill="#fb923c" stroke="#f97316" stroke-width="2"/>
+                <!-- Roof ridge triangle front -->
+                <polygon points="10,100 120,100 65,50" fill="#fef08a" stroke="#eab308" stroke-width="3"/>
+                <!-- Roof right side -->
+                <polygon points="120,100 65,50 130,80" fill="#fde047" stroke="#eab308" stroke-width="2"/>
+                <!-- Windows on front (rectangles!) -->
+                <rect x="25" y="115" width="25" height="22" rx="2" fill="#bfdbfe" stroke="#3b82f6" stroke-width="1.5"/>
+                <rect x="80" y="115" width="25" height="22" rx="2" fill="#bfdbfe" stroke="#3b82f6" stroke-width="1.5"/>
+                <!-- Door -->
+                <rect x="50" y="130" width="30" height="35" rx="3" fill="#92400e" stroke="#78350f" stroke-width="2"/>
+                <circle cx="72" cy="148" r="2.5" fill="#fbbf24"/>
+                <!-- Chimney -->
+                <rect x="82" y="38" width="12" height="30" fill="#94a3b8" stroke="#64748b" stroke-width="1.5"/>
+                <!-- Sign -->
+                <text x="65" y="110" font-size="6.5" fill="#7c2d12" text-anchor="middle" font-weight="bold">CITY LODGE</text>
+            </svg>`,
+            wrong: `<svg width="130" height="180" viewBox="0 0 130 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Wrong cube shape -->
+                <rect x="15" y="55" width="100" height="110" rx="3" fill="#fca5a5" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 3"/>
+                <!-- Wrong flat top (no triangle) -->
+                <rect x="15" y="45" width="100" height="15" rx="2" fill="#fecaca" stroke="#ef4444" stroke-width="2"/>
+                <!-- Cracks everywhere -->
+                <path d="M35 80 L50 100 L40 120" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M85 70 L75 100 L90 120" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+                <text x="18" y="140" font-size="16" fill="#ef4444" opacity="0.7">?</text>
+                <text x="88" y="100" font-size="14" fill="#ef4444" opacity="0.7">?</text>
+            </svg>`
+        }
+    };
+
+    const contracts = [
+        { title:"Central Library", desc:"The mayor wants the new library to look like a giant playing dice. Give me the materials needed to build this structure.", required:{square:6,triangle:0,circle:0,rectangle:0} },
+        { title:"Power Gas Silo", desc:"We need a power gas storage facility. It must be perfectly round on the top and bottom with a smooth curved wall in between.", required:{square:0,triangle:0,circle:2,rectangle:1} },
+        { title:"History Museum", desc:"Design the new history museum. It needs a flat square foundation and four triangular sides that point up to the sky.", required:{square:1,triangle:4,circle:0,rectangle:0} },
+        { title:"City Park Lodge", desc:"Build a lodge for the city park. It must look exactly like a classic camping tent with a triangle on each end.", required:{square:0,triangle:2,circle:0,rectangle:3} }
+    ];
+
+    let currentContractIndex = 0;
+    let engTrayCounts = {square:0,triangle:0,circle:0,rectangle:0};
+
+    function startCityBuilder() {
+        navigate('page-city','dot-city');
+        document.querySelectorAll('.city-student-name').forEach(el => el.innerText = studentName);
+        currentContractIndex = 0;
+        document.getElementById('engineering-workspace').classList.remove('hidden');
+        document.getElementById('city-footer').classList.remove('hidden');
+        document.getElementById('city-complete').classList.add('hidden');
+        loadContract();
+    }
+
+    function loadContract() {
+        const contract = contracts[currentContractIndex];
+        document.getElementById('contract-number').innerText = currentContractIndex + 1;
+        document.getElementById('contract-title').innerText = contract.title;
+        document.getElementById('contract-desc').innerText = `"${contract.desc}"`;
+        clearEngTray();
+        setBossNeutral(`"Read the contract carefully, ${studentName}! I don't want any mistakes."`);
+        clearBuilding();
+    }
+
+    function addToEngTray(shapeType) { engTrayCounts[shapeType]++; renderEngTray(); }
+
+    function clearEngTray() {
+        engTrayCounts = {square:0,triangle:0,circle:0,rectangle:0}; renderEngTray();
+        const tray = document.getElementById('eng-tray');
+        tray.classList.remove('border-red-400','bg-red-50');
+        tray.classList.add('border-slate-300','bg-slate-200');
+    }
+
+    function renderEngTray() {
+        const tray = document.getElementById('eng-tray');
+        let total = Object.values(engTrayCounts).reduce((a,b)=>a+b,0);
+        if (total === 0) { tray.innerHTML = '<span id="eng-empty-msg" class="text-slate-400 font-bold">Site is empty. Add materials!</span>'; return; }
+        let html = '';
+        for (let type in engTrayCounts) for (let i=0;i<engTrayCounts[type];i++) html += shapeHTMLMap[type];
+        tray.innerHTML = html;
+    }
+
+    // ---- BUILDING DISPLAY ----
+    function clearBuilding() {
+        const inner = document.getElementById('building-svg-inner');
+        inner.innerHTML = '';
+        inner.className = '';
+        document.getElementById('building-label-text').innerText = '';
+        clearStars();
+    }
+
+    function showBuilding(isCorrect) {
+        const svgs = buildingSVGs[currentContractIndex];
+        const inner = document.getElementById('building-svg-inner');
+        inner.innerHTML = isCorrect ? svgs.correct : svgs.wrong;
+        inner.className = '';
+        // Trigger reflow then animate
+        void inner.offsetWidth;
+        inner.className = isCorrect ? 'building-rise' : 'building-wrong';
+
+        const label = document.getElementById('building-label-text');
+        if (isCorrect) {
+            label.innerText = '✅ ' + contracts[currentContractIndex].title + ' — APPROVED!';
+            label.style.color = '#059669';
+            spawnStars();
+        } else {
+            label.innerText = '❌ That doesn\'t match the contract!';
+            label.style.color = '#ef4444';
+            spawnSmoke();
+        }
+    }
+
+    function spawnStars() {
+        const container = document.getElementById('stage-stars');
+        container.innerHTML = '';
+        const emojis = ['⭐','✨','🌟','💫'];
+        for (let i = 0; i < 6; i++) {
+            const el = document.createElement('div');
+            el.style.cssText = `position:absolute; font-size:${20+Math.random()*18}px; 
+                left:${10+Math.random()*80}%; top:${10+Math.random()*60}%;
+                animation: starPop 0.8s ease ${i*0.12}s forwards; opacity:0;`;
+            el.innerText = emojis[i % emojis.length];
+            container.appendChild(el);
+        }
+        setTimeout(() => { container.innerHTML = ''; }, 1800);
+    }
+
+    function spawnSmoke() {
+        const container = document.getElementById('stage-stars');
+        container.innerHTML = '';
+        for (let i = 0; i < 4; i++) {
+            const el = document.createElement('div');
+            el.style.cssText = `position:absolute; font-size:${22+Math.random()*14}px;
+                left:${20+Math.random()*60}%; top:${30+Math.random()*40}%;
+                animation: smokePuff 0.8s ease ${i*0.15}s forwards; opacity:0;`;
+            el.innerText = '💨';
+            container.appendChild(el);
+        }
+        setTimeout(() => { container.innerHTML = ''; }, 1500);
+    }
+
+    function clearStars() {
+        const container = document.getElementById('stage-stars');
+        if (container) container.innerHTML = '';
+    }
+
+    // ---- BOSS ----
+    function setBossNeutral(msg) {
+        const char = document.getElementById('boss-char');
+        const bubble = document.getElementById('boss-bubble');
+        char.innerText = '👨‍💼';
+        char.className = 'text-6xl flex-shrink-0 transition-transform duration-300 cursor-default select-none';
+        bubble.innerText = msg;
+        bubble.style.background = '#f8fafc';
+        bubble.style.borderColor = '#e2e8f0';
+        bubble.style.color = '#1e293b';
+    }
+
+    function setBossHappy(msg) {
+        const char = document.getElementById('boss-char');
+        const bubble = document.getElementById('boss-bubble');
+        char.innerText = '🤩';
+        bubble.innerText = msg;
+        bubble.style.background = '#d1fae5';
+        bubble.style.borderColor = '#34d399';
+        bubble.style.color = '#065f46';
+        char.className = 'text-6xl flex-shrink-0 cursor-default select-none boss-jump';
+        setTimeout(() => { char.className = 'text-6xl flex-shrink-0 cursor-default select-none'; }, 1200);
+    }
+
+    function setBossAngry(msg) {
+        const char = document.getElementById('boss-char');
+        const bubble = document.getElementById('boss-bubble');
+        char.innerText = '😡';
+        bubble.innerText = msg;
+        bubble.style.background = '#fee2e2';
+        bubble.style.borderColor = '#f87171';
+        bubble.style.color = '#7f1d1d';
+        char.className = 'text-6xl flex-shrink-0 cursor-default select-none boss-shake';
+        setTimeout(() => { char.className = 'text-6xl flex-shrink-0 cursor-default select-none'; }, 900);
+    }
+
+    function submitToBoss() {
+        const contract = contracts[currentContractIndex];
+        const isCorrect = Object.keys(contract.required).every(k => engTrayCounts[k] === contract.required[k]);
+
+        showBuilding(isCorrect);
+
+        if (isCorrect) {
+            setBossHappy(`"Outstanding! That's exactly what the blueprint requires. ${contracts[currentContractIndex].title} APPROVED! Well done, Engineer!"`);
+            const tray = document.getElementById('eng-tray');
+            tray.classList.remove('border-red-400','bg-red-50');
+            tray.classList.add('border-slate-300','bg-slate-200');
+
+            setTimeout(() => {
+                currentContractIndex++;
+                if (currentContractIndex < contracts.length) {
+                    loadContract();
+                } else {
+                    completeCityGame();
+                }
+            }, 3000);
+        } else {
+            setBossAngry(`"Are you kidding me?! That is NOT what the contract asks for! Clear the site and try again!"`);
+            const tray = document.getElementById('eng-tray');
+            tray.classList.remove('border-slate-300','bg-slate-200');
+            tray.classList.add('border-red-400','bg-red-50');
+        }
+    }
+
+    function completeCityGame() {
+        document.getElementById('engineering-workspace').classList.add('hidden');
+        document.getElementById('city-footer').classList.add('hidden');
+        document.getElementById('city-complete').classList.remove('hidden');
+        fireConfetti();
+    }
+
+    // =============================================
+    // CONFETTI
+    // =============================================
+    function fireConfetti() {
+        const canvas = document.getElementById('confetti-canvas');
+        canvas.classList.remove('hidden');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        const pieces = [];
+        const colors = ['#f43f5e','#3b82f6','#10b981','#f59e0b','#8b5cf6'];
+        for (let i=0;i<120;i++) {
+            pieces.push({ x:Math.random()*canvas.width, y:Math.random()*canvas.height-canvas.height,
+                w:Math.random()*10+5, h:Math.random()*10+5, color:colors[Math.floor(Math.random()*colors.length)],
+                speed:Math.random()*3+2, angle:Math.random()*360, spin:Math.random()*0.2-0.1 });
+        }
+        function animate() {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            let active = false;
+            pieces.forEach(p => {
+                p.y += p.speed; p.angle += p.spin;
+                if (p.y < canvas.height) active = true;
+                ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.angle);
+                ctx.fillStyle = p.color; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+                ctx.restore();
+            });
+            if (active) requestAnimationFrame(animate);
+            else canvas.classList.add('hidden');
+        }
+        animate();
+    }
+    </script>
+</body>
+</html>
